@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+data/banking_support.db
+backups/*.db
+models/*.joblib
+models/*.faiss
+models/*.json
+.ipynb_checkpoints/

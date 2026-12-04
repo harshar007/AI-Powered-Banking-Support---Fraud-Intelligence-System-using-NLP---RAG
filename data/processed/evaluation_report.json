@@ -1,0 +1,331 @@
+{
+  "qa_eval_count": 20,
+  "qa_intent_accuracy": 1.0,
+  "qa_intent_f1_macro": 1.0,
+  "qa_risk_accuracy": 0.9,
+  "retrieval_hit_at_1": 0.95,
+  "retrieval_hit_at_3": 1.0,
+  "retrieval_mrr": 0.975,
+  "avg_retrieval_relevance_score": 0.4792,
+  "avg_response_groundedness": 0.6912,
+  "avg_context_answer_coverage": 0.5735,
+  "embedding_backend": "sentence_transformer:all-MiniLM-L6-v2",
+  "nlp_training_metrics": {},
+  "fraud_ml_metrics": {
+    "operational_xgb": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0,
+      "confusion_matrix": [
+        [
+          351,
+          0
+        ],
+        [
+          0,
+          49
+        ]
+      ]
+    },
+    "behavioral_xgb": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0,
+      "confusion_matrix": [
+        [
+          351,
+          0
+        ],
+        [
+          0,
+          49
+        ]
+      ]
+    },
+    "behavioral_rf": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0,
+      "confusion_matrix": [
+        [
+          351,
+          0
+        ],
+        [
+          0,
+          49
+        ]
+      ]
+    },
+    "top_behavioral_features": [
+      {
+        "feature": "num__amount_inr",
+        "importance": 0.1404
+      },
+      {
+        "feature": "cat__city_London",
+        "importance": 0.1336
+      },
+      {
+        "feature": "cat__transaction_type_Card-Not-Present",
+        "importance": 0.1053
+      },
+      {
+        "feature": "cat__transaction_type_NEFT",
+        "importance": 0.0804
+      },
+      {
+        "feature": "cat__merchant_category_E-commerce",
+        "importance": 0.056
+      },
+      {
+        "feature": "cat__merchant_category_International",
+        "importance": 0.0517
+      },
+      {
+        "feature": "cat__merchant_category_Subscription",
+        "importance": 0.0511
+      },
+      {
+        "feature": "cat__merchant_category_Unknown",
+        "importance": 0.0487
+      },
+      {
+        "feature": "cat__merchant_category_Transport",
+        "importance": 0.0424
+      },
+      {
+        "feature": "cat__merchant_category_Digital",
+        "importance": 0.0406
+      }
+    ]
+  },
+  "qa_predictions": [
+    {
+      "id": "QA001",
+      "question": "I noticed an unauthorized transaction of \u20b915,000 on my account. What should I do?",
+      "expected_intent": "Fraud/Unauthorized",
+      "predicted_intent": "Fraud/Unauthorized",
+      "expected_risk": "High",
+      "predicted_risk": "High",
+      "retrieval_score": 0.6344,
+      "top_policy": "Fraud Handling Policy (5. RISK CLASSIFICATION)",
+      "primary_action": "Block card immediately, raise dispute & escalate"
+    },
+    {
+      "id": "QA002",
+      "question": "How long does fraud investigation take?",
+      "expected_intent": "Fraud/Unauthorized",
+      "predicted_intent": "Fraud/Unauthorized",
+      "expected_risk": "Medium",
+      "predicted_risk": "Low",
+      "retrieval_score": 0.5188,
+      "top_policy": "Fraud Handling Policy (4. BANK RESPONSE SLA)",
+      "primary_action": "Raise merchant/transaction dispute & verify recurring charges"
+    },
+    {
+      "id": "QA003",
+      "question": "Someone used my OTP to transfer money. Can I get a refund?",
+      "expected_intent": "Fraud/Unauthorized",
+      "predicted_intent": "Fraud/Unauthorized",
+      "expected_risk": "High",
+      "predicted_risk": "High",
+      "retrieval_score": 0.4533,
+      "top_policy": "Refund & Dispute Resolution Policy (6. CUSTOMER COMPENSATION)",
+      "primary_action": "Suspend account access & escalate to Fraud Risk Team"
+    },
+    {
+      "id": "QA004",
+      "question": "Multiple small transactions are showing up that I didn't make",
+      "expected_intent": "Fraud/Unauthorized",
+      "predicted_intent": "Fraud/Unauthorized",
+      "expected_risk": "High",
+      "predicted_risk": "High",
+      "retrieval_score": 0.3973,
+      "top_policy": "Fraud Handling Policy (3. CUSTOMER REPORTING PROCESS)",
+      "primary_action": "Block card immediately, raise dispute & escalate"
+    },
+    {
+      "id": "QA005",
+      "question": "I received an OTP I didn't request. Is my account safe?",
+      "expected_intent": "Fraud/Unauthorized",
+      "predicted_intent": "Fraud/Unauthorized",
+      "expected_risk": "High",
+      "predicted_risk": "High",
+      "retrieval_score": 0.4582,
+      "top_policy": "Fraud Handling Policy (8. CUSTOMER COMMUNICATION STANDARDS)",
+      "primary_action": "Suspend account access & escalate to Fraud Risk Team"
+    },
+    {
+      "id": "QA006",
+      "question": "What is the minimum CIBIL score required for a personal loan?",
+      "expected_intent": "Loan",
+      "predicted_intent": "Loan",
+      "expected_risk": "Low",
+      "predicted_risk": "Low",
+      "retrieval_score": 0.5466,
+      "top_policy": "Retail Loan Processing Policy (2. ELIGIBILITY CRITERIA)",
+      "primary_action": "Provide loan status, eligibility & document checklist"
+    },
+    {
+      "id": "QA007",
+      "question": "How long will my home loan take to get approved?",
+      "expected_intent": "Loan",
+      "predicted_intent": "Loan",
+      "expected_risk": "Low",
+      "predicted_risk": "Low",
+      "retrieval_score": 0.529,
+      "top_policy": "Retail Loan Processing Policy (4. PROCESSING TIMELINE)",
+      "primary_action": "Provide loan status, eligibility & document checklist"
+    },
+    {
+      "id": "QA008",
+      "question": "Can I foreclose my floating rate home loan without charges?",
+      "expected_intent": "Loan",
+      "predicted_intent": "Loan",
+      "expected_risk": "Low",
+      "predicted_risk": "Low",
+      "retrieval_score": 0.4583,
+      "top_policy": "Retail Loan Processing Policy (7. FORECLOSURE & PART-PREPAYMENT)",
+      "primary_action": "Provide loan status, eligibility & document checklist"
+    },
+    {
+      "id": "QA009",
+      "question": "My loan application was rejected. What can I do?",
+      "expected_intent": "Loan",
+      "predicted_intent": "Loan",
+      "expected_risk": "Low",
+      "predicted_risk": "Medium",
+      "retrieval_score": 0.5456,
+      "top_policy": "Retail Loan Processing Policy (6. REJECTION REASONS & CUSTOMER COMMUNICATION)",
+      "primary_action": "Share formal rejection reasons & credit improvement plan"
+    },
+    {
+      "id": "QA010",
+      "question": "I lost my job. Can I pause my loan EMIs?",
+      "expected_intent": "Loan",
+      "predicted_intent": "Loan",
+      "expected_risk": "High",
+      "predicted_risk": "High",
+      "retrieval_score": 0.4222,
+      "top_policy": "Retail Loan Processing Policy (6. REJECTION REASONS & CUSTOMER COMMUNICATION)",
+      "primary_action": "Initiate EMI moratorium / loan restructuring request"
+    },
+    {
+      "id": "QA011",
+      "question": "Why is my account restricted? I submitted KYC documents last week.",
+      "expected_intent": "KYC",
+      "predicted_intent": "KYC",
+      "expected_risk": "Medium",
+      "predicted_risk": "Medium",
+      "retrieval_score": 0.6502,
+      "top_policy": "KYC & AML Policy (7. CUSTOMER RIGHTS)",
+      "primary_action": "Check OVD/KYC verification queue & escalate if > 48 hours"
+    },
+    {
+      "id": "QA012",
+      "question": "My Aadhaar name and bank name don't match. How do I fix this?",
+      "expected_intent": "KYC",
+      "predicted_intent": "KYC",
+      "expected_risk": "Medium",
+      "predicted_risk": "Medium",
+      "retrieval_score": 0.4567,
+      "top_policy": "KYC & AML Policy (2. CUSTOMER IDENTIFICATION REQUIREMENTS)",
+      "primary_action": "Check OVD/KYC verification queue & escalate if > 48 hours"
+    },
+    {
+      "id": "QA013",
+      "question": "What documents do I need for KYC?",
+      "expected_intent": "KYC",
+      "predicted_intent": "KYC",
+      "expected_risk": "Low",
+      "predicted_risk": "Low",
+      "retrieval_score": 0.5693,
+      "top_policy": "KYC & AML Policy (2. CUSTOMER IDENTIFICATION REQUIREMENTS)",
+      "primary_action": "Share KYC document checklist & periodic review schedule"
+    },
+    {
+      "id": "QA014",
+      "question": "How often do I need to update my KYC?",
+      "expected_intent": "KYC",
+      "predicted_intent": "KYC",
+      "expected_risk": "Low",
+      "predicted_risk": "Low",
+      "retrieval_score": 0.576,
+      "top_policy": "KYC & AML Policy (7. CUSTOMER RIGHTS)",
+      "primary_action": "Share KYC document checklist & periodic review schedule"
+    },
+    {
+      "id": "QA015",
+      "question": "I'm locked out of my net banking. How do I regain access?",
+      "expected_intent": "Account Access",
+      "predicted_intent": "Account Access",
+      "expected_risk": "Low",
+      "predicted_risk": "Low",
+      "retrieval_score": 0.3843,
+      "top_policy": "Fraud Handling Policy (6. MANDATORY ACTIONS FOR HIGH-RISK CASES)",
+      "primary_action": "Guide customer through secure credential / IPIN reset"
+    },
+    {
+      "id": "QA016",
+      "question": "My salary hasn't been credited even though it's the 5th",
+      "expected_intent": "Account Access",
+      "predicted_intent": "Account Access",
+      "expected_risk": "Low",
+      "predicted_risk": "Low",
+      "retrieval_score": 0.3047,
+      "top_policy": "Refund & Dispute Resolution Policy (6. CUSTOMER COMPENSATION)",
+      "primary_action": "Trace NEFT/RTGS/UPI settlement & check auto-reversal SLA"
+    },
+    {
+      "id": "QA017",
+      "question": "I got a call from someone claiming to be from the bank asking for my CVV",
+      "expected_intent": "Fraud/Unauthorized",
+      "predicted_intent": "Fraud/Unauthorized",
+      "expected_risk": "High",
+      "predicted_risk": "High",
+      "retrieval_score": 0.4135,
+      "top_policy": "Fraud Handling Policy (8. CUSTOMER COMMUNICATION STANDARDS)",
+      "primary_action": "Suspend account access & escalate to Fraud Risk Team"
+    },
+    {
+      "id": "QA018",
+      "question": "Can I open a joint account with my spouse?",
+      "expected_intent": "Account Access",
+      "predicted_intent": "Account Access",
+      "expected_risk": "Low",
+      "predicted_risk": "Low",
+      "retrieval_score": 0.3016,
+      "top_policy": "KYC & AML Policy (2. CUSTOMER IDENTIFICATION REQUIREMENTS)",
+      "primary_action": "Guide customer through secure credential / IPIN reset"
+    },
+    {
+      "id": "QA019",
+      "question": "What is the maximum education loan I can get for studying abroad?",
+      "expected_intent": "Loan",
+      "predicted_intent": "Loan",
+      "expected_risk": "Low",
+      "predicted_risk": "Low",
+      "retrieval_score": 0.4586,
+      "top_policy": "Retail Loan Processing Policy (1. LOAN PRODUCT CATEGORIES)",
+      "primary_action": "Provide loan status, eligibility & document checklist"
+    },
+    {
+      "id": "QA020",
+      "question": "My video KYC keeps failing. What should I do?",
+      "expected_intent": "KYC",
+      "predicted_intent": "KYC",
+      "expected_risk": "Low",
+      "predicted_risk": "Low",
+      "retrieval_score": 0.5057,
+      "top_policy": "KYC & AML Policy (5. VIDEO-BASED CUSTOMER IDENTIFICATION PROCESS (V-CIP))",
+      "primary_action": "Re-send V-CIP link & share live verification checklist"
+    }
+  ]
+}
