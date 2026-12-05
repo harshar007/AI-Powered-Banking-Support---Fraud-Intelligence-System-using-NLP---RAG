@@ -1,0 +1,9 @@
+[project]
+name = "banking-support-fraud-intelligence"
+version = "1.0.0"
+description = "AI-Powered Banking Support & Fraud Intelligence System using NLP + RAG"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
