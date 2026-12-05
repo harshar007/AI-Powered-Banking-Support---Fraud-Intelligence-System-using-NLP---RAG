@@ -99,6 +99,18 @@ streamlit run app.py
 pytest -v
 ```
 
+### 5. Run with Docker / Docker Compose
+Ensure **Docker Desktop** is running, then build and start the dashboard:
+```powershell
+docker compose up --build -d
+```
+The dashboard will be available at `http://localhost:8501`.
+
+To run the automated test suite inside the container:
+```powershell
+docker compose run --rm banking-ai pytest -v
+```
+
 ---
 
 ## Demo Walkthrough

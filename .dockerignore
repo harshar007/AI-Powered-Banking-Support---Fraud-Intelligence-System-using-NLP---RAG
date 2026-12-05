@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.git/
+.gitignore
+.ipynb_checkpoints/
+.env
+backups/*.db
+*.pdf

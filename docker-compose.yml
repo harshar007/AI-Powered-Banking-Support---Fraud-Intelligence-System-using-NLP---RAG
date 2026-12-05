@@ -1,0 +1,19 @@
+services:
+  banking-ai:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: banking-support-fraud-rag:latest
+    container_name: banking-support-fraud-rag
+    ports:
+      - "8501:8501"
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_MODEL=${OPENAI_MODEL:-gpt-4o-mini}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.0-flash}
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./backups:/app/backups
+    restart: unless-stopped
