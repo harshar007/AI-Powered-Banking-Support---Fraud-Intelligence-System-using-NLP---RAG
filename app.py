@@ -8,7 +8,6 @@ from pathlib import Path
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-from dotenv import load_dotenv
 
 from src.config import EVAL_REPORT_PATH, POLICY_DIR
 from src.database import (
@@ -21,8 +20,6 @@ from src.database import (
 )
 from src.evaluation import evaluate_end_to_end
 from src.pipeline import BankingIntelligencePipeline
-
-load_dotenv()
 
 st.set_page_config(
     page_title="Banking Support & Fraud Intelligence AI",
@@ -63,23 +60,11 @@ def _load_eval_report() -> dict:
     return evaluate_end_to_end()
 
 
-def render_sidebar(pipeline: BankingIntelligencePipeline) -> tuple[str, str | None, str]:
+def render_sidebar(pipeline: BankingIntelligencePipeline) -> str:
     """Render sidebar controls and system health metrics."""
     st.sidebar.title("System Controls")
     st.sidebar.caption("NLP + FAISS RAG + XGBoost Fraud Engine")
-
-    llm_provider = st.sidebar.selectbox(
-        "Response Generator Mode",
-        ["Local Grounded RAG", "OpenAI", "Gemini"],
-        help="Local Grounded RAG works 100% offline with zero API keys.",
-    )
-    api_key: str | None = None
-    if llm_provider != "Local Grounded RAG":
-        api_key = st.sidebar.text_input(
-            f"{llm_provider} API Key (optional)",
-            type="password",
-            help="Leave blank to use .env or fall back to Local Grounded RAG.",
-        )
+    st.sidebar.caption("Response Engine: `Local Grounded RAG (Offline)`")
 
     account_id = st.sidebar.text_input(
         "Link Account ID (optional)",
@@ -101,13 +86,11 @@ def render_sidebar(pipeline: BankingIntelligencePipeline) -> tuple[str, str | No
         st.sidebar.error(f"Database error: {exc}")
 
     st.sidebar.caption(f"Vector Backend: `{pipeline.rag.backend_type}`")
-    return llm_provider, api_key or None, account_id.strip()
+    return account_id.strip()
 
 
 def render_triage_tab(
     pipeline: BankingIntelligencePipeline,
-    llm_provider: str,
-    api_key: str | None,
     account_id: str,
 ) -> None:
     """Render Tab 1: Customer Support & Fraud Triage Console."""
@@ -139,8 +122,6 @@ def render_triage_tab(
                     query_text=query_text,
                     account_id=account_id or None,
                     log_to_db=True,
-                    llm_provider=llm_provider,
-                    api_key=api_key,
                 )
             st.session_state["last_triage"] = result
         except Exception as exc:
@@ -386,7 +367,7 @@ def main() -> None:
     """Entry point for the Streamlit dashboard."""
     st.title("AI-Powered Banking Support & Fraud Intelligence System")
     pipeline = load_pipeline()
-    llm_provider, api_key, account_id = render_sidebar(pipeline)
+    account_id = render_sidebar(pipeline)
 
     tab1, tab2, tab3, tab4 = st.tabs(
         [
@@ -397,7 +378,7 @@ def main() -> None:
         ]
     )
     with tab1:
-        render_triage_tab(pipeline, llm_provider, api_key, account_id)
+        render_triage_tab(pipeline, account_id)
     with tab2:
         render_fraud_tab(pipeline)
     with tab3:

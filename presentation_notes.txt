@@ -1,0 +1,359 @@
+AI-POWERED BANKING SUPPORT & FRAUD INTELLIGENCE SYSTEM USING NLP + RAG
+Simple Presentation Guide: Models, Examples & What Happens Step-by-Step
+========================================================================
+
+WHAT DOES THIS PROJECT DO? (IN SIMPLE WORDS)
+------------------------------------------
+When a bank customer sends a message like:
+  "I see a transaction of ₹10,000 I didn't make"
+
+Instead of making a human agent read 4 huge policy books and search past
+tickets manually, our AI reads the message and in 1 second:
+1. Understands what the customer wants (Intent), how upset/urgent they are
+   (Sentiment), and how dangerous it is (Risk Level).
+2. Checks if the customer's transaction looks like fraud using Machine Learning.
+3. Searches the official bank policy books using RAG (FAISS) to find the exact rules.
+4. Tells the support agent the exact checklist to follow (e.g., "Block card in 30 mins").
+5. Writes a polite, accurate reply backed by official policy (no AI guessing).
+
+
+========================================================================
+PART 1: WHAT MODELS ARE USED & WHAT HAPPENS (WITH EXAMPLES)
+========================================================================
+
+Here are the 5 AI/ML models working together in this project:
+
+1) INTENT MODEL -> TF-IDF (Word + Char) + Logistic Regression
+   * What it does: Reads the customer's sentence and puts it into 1 of 4 buckets:
+     - Fraud/Unauthorized
+     - Loan
+     - KYC
+     - Account Access
+   * How it works: Turns words (1-2 word phrases) and character pieces (3-5 chars,
+     good for short terms like "otp", "cvv", "kyc", or typos) into numbers
+     using TF-IDF, then Logistic Regression predicts the category.
+   * Example:
+     Input : "My video KYC keeps failing. What should I do?"
+     Output: Intent = "KYC"
+
+2) SENTIMENT & URGENCY MODEL -> TF-IDF + Logistic Regression + Keyword Rules
+   * What it does: Checks the customer's mood (Urgent, Angry, Frustrated,
+     Anxious, Confused, Neutral) and gives an Urgency Score (0.0 to 1.0).
+   * What happens: The ML model predicts emotion, and if urgent words like
+     "didn't make", "urgent", "stolen", or "lost my job" appear, it boosts urgency.
+   * Example:
+     Input : "I see a transaction of ₹10,000 I didn't make"
+     Output: Sentiment = "Urgent", Urgency Score >= 0.85
+
+3) QUERY RISK MODEL -> TF-IDF + Logistic Regression + Banking Safety Rules
+   * What it does: Decides if the message is High, Medium, or Low Risk.
+   * What happens: First the ML model predicts risk. Then Regex extracts any
+     money amount (like ₹10,000 or 40 lakh). If dangerous words ("didn't make",
+     "otp", "cvv", "sim swap", "lost my job") or high amounts (> ₹50,000)
+     appear, the safety rule forces Risk = "High" so fraud is never missed.
+   * Example 1: "I see a transaction of ₹10,000 I didn't make" -> HIGH RISK
+   * Example 2: "What is the minimum CIBIL score for a loan?"    -> LOW RISK
+
+4) TRANSACTION FRAUD ML MODEL -> XGBoost (and Random Forest comparison)
+   * What it does: Looks at transaction numbers/behavior (NOT text) and predicts
+     the probability (0% to 100%) that a payment is fraud.
+   * What features it checks: Amount (₹), Night time (11 PM - 5 AM), Weekend,
+     Transaction type (UPI/Card), Merchant category, City, International flag,
+     Velocity flag (too many fast transactions), Geo anomaly flag.
+   * Two versions trained:
+     - Operational XGBoost (uses all behavioral + rule flags)
+     - Behavioral XGBoost & Random Forest (uses only behavioral patterns like
+       time, amount, city, merchant — avoids leaking rule flags)
+   * Example:
+     Input : ₹41,478.01 | UPI | Digital | Dubai | 2:00 AM | Sunday | International=Yes
+     Output: Fraud Probability = 99.46% (High Risk)
+             Top Drivers: International, Geo anomaly, High velocity, Off-hours (02:00)
+
+5) RAG SEARCH ENGINE (RETRIEVAL) -> all-MiniLM-L6-v2 + FAISS (IndexFlatIP)
+   * What it does: Finds the exact matching paragraphs from the 4 bank policy
+     documents and similar past tickets by MEANING (not just exact keyword match).
+   * Fallback: If SentenceTransformer (all-MiniLM-L6-v2) isn't available offline,
+     it automatically falls back to TF-IDF + TruncatedSVD vectors.
+   * What happens:
+     1. Policy docs are split into sections and turned into 384-number vectors.
+     2. Stored inside FAISS (a super-fast vector search database).
+     3. When a user asks a question, the question is also turned into a vector,
+        and FAISS finds the closest policy rules + similar past tickets.
+   * Example:
+     Query: "I see a transaction of ₹10,000 I didn't make"
+     FAISS retrieves:
+     - Fraud Handling Policy (rules on blocking card in 30 mins & zero liability)
+     - Refund & Dispute Policy (provisional credit within 10 working days)
+     - Similar past fraud tickets and how agents resolved them
+
+6) ACTION ENGINE & RESPONSE GENERATOR (Final Output Stage)
+   * Action Engine (Rule-based): Maps Intent + Risk + Sentiment into exact steps.
+     Example output:
+     - Primary Action : "Block card immediately, raise dispute & escalate"
+     - Assigned Team  : "Fraud Operations & Chargeback Desk"
+     - SLA Target     : "Acknowledge < 1 hr; block < 30 mins; provisional credit <= 10 working days"
+   * Response Generator:
+     - Default (100% Offline): Builds a clean, grounded response quoting only
+       the retrieved policy clauses (no hallucination, no API key needed).
+     - Optional LLM Mode: Can pass the retrieved policies to OpenAI or Gemini
+       to polish the wording.
+
+
+------------------------------------------------------------------------
+WALKTHROUGH EXAMPLE: WHAT HAPPENS FROM START TO FINISH?
+------------------------------------------------------------------------
+Suppose a customer types:
+  "Someone used my OTP to transfer money. Can I get a refund?"
+
+Step 1 (NLP Layer):
+  - Intent Model     -> "Fraud/Unauthorized"
+  - Sentiment Model  -> "Urgent"
+  - Risk Model       -> "High" (triggered by "otp" + fraud context)
+
+Step 2 (Database + Fraud Check):
+  - If an Account ID is given, checks data/banking_support.db for recent
+    transactions on that account and flags any suspicious/fraud ones.
+
+Step 3 (FAISS RAG Search):
+  - Encodes the query with all-MiniLM-L6-v2.
+  - FAISS fetches sections from Fraud Handling Policy & Refund/Dispute Policy
+    (such as OTP/phishing liability rules and dispute timelines).
+
+Step 4 (Action Engine):
+  - Primary Action : "Suspend account access & escalate to Fraud Risk Team"
+  - Checklist      : Suspend net/mobile banking, block cards < 30 mins,
+                     escalate < 1 hr, advise customer to change PIN & file FIR.
+
+Step 5 (Response Generator + Audit Log):
+  - Generates a policy-grounded reply citing the exact Fraud/Refund rules.
+  - Saves the whole query, prediction, and action into SQLite audit_logs.
+
+
+========================================================================
+PART 2: FOLDER-BY-FOLDER EXPLANATION (SIMPLE)
+========================================================================
+
+1. data/ -- "The Bank's Knowledge & Records"
+   - data/raw/
+     * 01_support_tickets.csv : 200 past customer support tickets (used to
+       train Intent, Sentiment, and Risk NLP models).
+     * 02_transactions.csv : 2,000 transactions with fraud labels (~12.2% fraud,
+       used to train XGBoost/Random Forest).
+     * 04_qa_pairs.json : 20 test Question & Answer pairs used to grade accuracy.
+     * policies/ : 4 official bank rulebooks (Fraud, KYC, Loan, Refund/Dispute).
+   - data/processed/
+     * evaluation_report.json : Saved accuracy & RAG evaluation scores.
+   - data/banking_support.db
+     * Normalized (3NF) SQLite database storing tickets, transactions, and logs.
+
+2. models/ -- "Saved Trained Brains & Search Index"
+   - intent_classifier.joblib     : Saved NLP Intent model
+   - sentiment_classifier.joblib  : Saved NLP Sentiment model
+   - query_risk_classifier.joblib : Saved NLP Risk model
+   - fraud_classifier.joblib      : Saved XGBoost/Random Forest Fraud model
+   - knowledge_base.faiss         : Vector search index of policies + tickets
+   - knowledge_metadata.json      : Text and labels matching each FAISS vector
+
+3. src/ -- "The Production Python Code"
+   - config.py             : File paths, thresholds (e.g., ₹50,000 high risk)
+   - database.py           : SQLite creation, queries, logging, and backups
+   - nlp_models.py         : Intent, Sentiment, Urgency, Amount regex & Risk
+   - fraud_model.py        : XGBoost & Random Forest transaction fraud scorer
+   - rag_pipeline.py       : Chunking + all-MiniLM-L6-v2 + FAISS retrieval
+   - action_engine.py      : Agent checklist, team routing, and SLA targets
+   - response_generator.py : Offline grounded reply (or optional OpenAI/Gemini)
+   - evaluation.py         : Grades Intent, Risk, Hit@1, Hit@3, MRR, Groundedness
+   - pipeline.py           : Connects all steps above into one main class
+
+4. notebooks/ -- "Experiments, Training & Proof"
+   - 01_eda_and_database.ipynb    : Inspects data & builds SQLite database
+   - 02_nlp_and_fraud_models.ipynb: Trains NLP & Fraud models + feature chart
+   - 03_rag_pipeline_eval.ipynb   : Builds FAISS RAG & runs 20-Q&A evaluation
+
+5. tests/ -- "Automated Health Checks (pytest)"
+   - test_database.py         : Verifies SQLite tables, queries, and backups
+   - test_nlp_and_fraud.py    : Verifies regex amounts, NLP outputs & fraud ML
+   - test_rag_and_pipeline.py : Verifies end-to-end flow & score thresholds
+
+6. backups/ -- "Database Safety Snapshots"
+   - Timestamped backup copies of banking_support.db.
+
+7. Root Files
+   - app.py            : Streamlit web dashboard UI
+   - Dockerfile & docker-compose.yml : Run the project easily in Docker
+   - requirements.txt  : Required Python packages
+   - .env.example      : Optional OpenAI/Gemini API key template
+   - README.md         : Full project documentation
+
+
+========================================================================
+PART 3: NOTEBOOKS CELL-BY-CELL (HOW IT IS BUILT)
+========================================================================
+
+--- NOTEBOOK 1: notebooks/01_eda_and_database.ipynb (5 Cells) ---
+Cell 1 [Markdown]: Explains the 3 goals (load data, check quality, build SQLite).
+Cell 2 [Code]    : Loads 200 tickets, 2,000 transactions, 20 QA pairs, 4 policies.
+Cell 3 [Code]    : Checks for nulls (none in tickets) and prints category counts
+                   (50 per category) + fraud rate (12.2% = 244 fraud out of 2,000).
+Cell 4 [Code]    : Draws Plotly charts (ticket categories by risk; fraud vs legit amounts).
+Cell 5 [Code]    : Builds normalized 3NF SQLite DB (banking_support.db), creates a
+                   backup in backups/, and runs sample SQL queries.
+
+--- NOTEBOOK 2: notebooks/02_nlp_and_fraud_models.ipynb (4 Cells) ---
+Cell 1 [Markdown]: Introduces the NLP layer (TF-IDF + LogisticRegression) and
+                   Fraud ML layer (XGBoost & Random Forest).
+Cell 2 [Code]    : Trains all models and prints scores:
+                   * NLP Intent model: Word (1-2) + Char (3-5) TF-IDF + LogisticRegression
+                     - 80/20 holdout accuracy = 100%
+                     - 5-fold stratified CV  = 100%
+                     - Unseen template group CV = 70% (tests brand-new phrasing)
+                     - Final model trained on all tickets + domain anchor phrases
+                   * NLP Risk & Sentiment models: Same TF-IDF + LogisticRegression setup
+                   * Fraud ML models: Operational XGBoost + Behavioral XGBoost & RF
+Cell 3 [Code]    : Plots horizontal bar chart of Top Behavioral Fraud Features
+                   (shows which signals like amount, night hour, city matter most).
+Cell 4 [Code]    : Live test on 4 sample text queries (Fraud, Loan, KYC, Access)
+                   and 1 high-risk sample transaction (outputs 99.46% fraud prob).
+
+--- NOTEBOOK 3: notebooks/03_rag_pipeline_eval.ipynb (4 Cells) ---
+Cell 1 [Markdown]: Introduces FAISS RAG index building, sample workflow, and eval.
+Cell 2 [Code]    : Builds FAISS IndexFlatIP using all-MiniLM-L6-v2 embeddings
+                   over policy sections + 200 tickets; saves to models/.
+Cell 3 [Code]    : Runs full pipeline on "I see a transaction of ₹10,000 I didn't make"
+                   -> prints Intent (Fraud/Unauthorized), Sentiment (Urgent),
+                   Risk (High), Primary Action (Block card), and Grounded Reply.
+Cell 4 [Code]    : Evaluates the whole system on 20 ground-truth QA pairs
+                   (04_qa_pairs.json) and prints the report table:
+                   * Intent Accuracy   : 100% (1.0)
+                   * Risk Accuracy     : 90%  (0.9)
+                   * RAG Hit@1 / Hit@3 : 95% / 100%
+                   * RAG MRR           : 0.975
+                   * Embedding Backend : sentence_transformer:all-MiniLM-L6-v2
+
+
+========================================================================
+PART 4: HOW TO EXPLAIN KEYWORDS, INTENT, RAG, PDF & JSON PROPERLY
+========================================================================
+
+1. HOW TO EXPLAIN INTENT & KEYWORDS IN YOUR PRESENTATION (SPEAKING SCRIPT)
+---------------------------------------------------------------------------
+"Our NLP layer first classifies the customer's Intent into 4 banking categories:
+Fraud/Unauthorized, Loan, KYC, or Account Access.
+
+Along with Machine Learning (TF-IDF + Logistic Regression), we also use
+banking Keywords as a safety net:
+- Urgent keywords (like 'didn't make', 'otp', 'cvv', 'sim swap', 'lost my job')
+  immediately boost urgency and mark the query as HIGH RISK.
+- Frustrated keywords (like 'keeps failing', 'locked out', 'still', 'rejected')
+  help detect customer frustration so agents prioritize those tickets.
+- Regex amount extraction checks if the customer mentions money like ₹10,000
+  or 40 lakh, and amounts above ₹50,000 trigger High Risk rules."
+
+
+2. HOW TO EXPLAIN THE RAG PIPELINE PROPERLY (SPEAKING SCRIPT)
+-------------------------------------------------------------
+"In src/rag_pipeline.py, our RAG pipeline searches two knowledge sources:
+the 4 official bank policy text files and 200 historical support tickets.
+
+First, we split each policy by section and turn all chunks into 384-dimensional
+vectors using all-MiniLM-L6-v2, and store them in a FAISS IndexFlatIP database.
+
+When a query arrives, our retriever uses a Hybrid Scoring formula combining
+three signals:
+  Final Score = 0.72 * Semantic Similarity (FAISS meaning match)
+              + 0.28 * Keyword Overlap (exact word match like 'OTP' or 'CIBIL')
+              + 0.08 * Intent Bonus (boosts documents matching the NLP Intent)
+
+Then it returns the top 5 policy sections and top 3 diverse past tickets,
+which are passed to the Response Generator so the reply stays 100% grounded
+in official bank policy."
+
+
+3. HOW TO EXPLAIN WHERE THE PDF & JSON FILES ARE (SPEAKING SCRIPT)
+------------------------------------------------------------------
+"If anyone asks about the PDF and JSON files in our repository:
+- The PDF file in the root folder
+  (AI-Powered Banking Support & Fraud Intelligence System using NLP + RAG.pdf)
+  is our project reference/specification document -- the RAG system itself
+  indexes the 4 structured policy .txt files in data/raw/policies/ and the
+  tickets in data/raw/01_support_tickets.csv.
+- We have 3 JSON files, each with a clear job:
+  1) data/raw/04_qa_pairs.json -> 20 ground-truth Q&A pairs used as our
+     evaluation benchmark (like an exam).
+  2) models/knowledge_metadata.json -> Stores the readable text, section titles,
+     and categories for every vector inside models/knowledge_base.faiss.
+  3) data/processed/evaluation_report.json -> Saves the final evaluation metrics
+     (Intent Accuracy, Risk Accuracy, Hit@1, Hit@3, MRR, and Fraud ML scores)."
+
+
+========================================================================
+PART 5: EXPLAINING THE STREAMLIT DASHBOARD SCREENSHOT (TRANSACTION FRAUD ML TAB)
+========================================================================
+
+WHAT IS THIS SCREEN?
+--------------------
+This is your live Streamlit web app (app.py running on http://localhost:8501),
+currently open on the second tab: "Transaction Fraud ML".
+
+
+1. LEFT SIDEBAR ("System Controls")
+-----------------------------------
+- Response Generator Mode : Set to "Local Grounded RAG" (works 100% offline
+  with zero API keys; can also switch to OpenAI or Gemini).
+- Link Account ID (optional) : Lets you enter a customer account ID
+  (e.g., ACC103642) so the AI checks that account's real transactions in SQLite.
+- Database & Backups : Shows live SQLite database stats:
+  * 200 Support Tickets
+  * 2,000 Transactions
+  * 12.2% Historical Fraud Rate (244 fraud cases out of 2,000)
+
+
+2. TOP 4 TABS OF THE DASHBOARD
+------------------------------
+1) Support & Fraud Triage     -> Enter a customer message to get NLP Intent,
+   Sentiment, Risk badge, FAISS policy evidence, Agent Action Checklist, and Reply.
+2) Transaction Fraud ML       -> (CURRENT SCREEN) Shows XGBoost/Random Forest
+   fraud scores, a Live Transaction Simulator, feature importance chart, and
+   a paginated SQLite transaction table.
+3) Evaluation Metrics         -> Shows the 20-Q&A exam scores (Intent Accuracy,
+   Hit@1, Hit@3, MRR, Retrieval Relevance, Response Groundedness).
+4) Tickets, Policies & Audit  -> Browse tickets, read the 4 bank policies, and
+   inspect saved audit logs / create DB backups.
+
+
+3. THE 4 METRIC CARDS AT THE TOP (1.000)
+----------------------------------------
+- Operational XGB ROC-AUC (1.000) : Uses both transaction behavior + rule flags
+  (International, Velocity, Geo Anomaly, High Amount).
+- Behavioral XGB F1 / Recall / Precision (1.000) : Uses ONLY behavioral
+  patterns (Amount, Hour, Day, Transaction Type, Merchant Category, City) --
+  without the rule flags, so there is no data leakage.
+
+PRESENTATION TIP (If a judge/teacher asks: "Why is it 1.000?"):
+  Say honestly: "Our 2,000-row dataset is synthetic banking data where fraud
+  patterns (like off-hours + international + geo anomaly + high amount) are
+  cleanly separable. That's why we trained a separate Behavioral-only model
+  without rule flags and verified with stratified splits in Notebook 2."
+
+
+4. "LIVE TRANSACTION RISK SIMULATOR" (BOTTOM SECTION)
+-----------------------------------------------------
+This interactive form lets you test any transaction live with the XGBoost model.
+In your screenshot, the test transaction is:
+- Amount        : ₹32,500.00
+- Type          : UPI
+- Merchant      : E-commerce
+- City          : Dubai
+- Time          : 2:00 AM on Sunday
+- Rule Flags    : International, Geo Anomaly, Velocity Anomaly, High Amount (all checked)
+
+WHAT HAPPENS WHEN YOU CLICK "Score Transaction Risk":
+1) It runs both the Operational XGBoost and Behavioral XGBoost models.
+2) It displays 3 live results:
+   - Fraud Probability (Operational)
+   - Behavioral Probability (No Flags)
+   - Predicted Risk Tier (e.g., HIGH RISK)
+3) It prints the "Top Risk Drivers" (e.g., International transaction,
+   Geographic location anomaly, Off-hours activity 02:00, Elevated amount).
+4) Right below the simulator, it also shows the XGBoost Feature Importance
+   bar chart and a Paginated SQLite Transaction Explorer table.
