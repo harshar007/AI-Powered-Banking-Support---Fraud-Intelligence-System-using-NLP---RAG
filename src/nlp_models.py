@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from dataclasses import dataclass
@@ -13,7 +14,15 @@ import numpy as np
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, classification_report, f1_score
+from sklearn.metrics import (
+    accuracy_score,
+    classification_report,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
 from sklearn.model_selection import StratifiedGroupKFold, StratifiedKFold, train_test_split
 from sklearn.pipeline import FeatureUnion, Pipeline
 
@@ -23,6 +32,7 @@ from src.config import (
     INTENT_NORMALIZATION_MAP,
     MEDIUM_RISK_AMOUNT_INR,
     MODELS_DIR,
+    NLP_METRICS_PATH,
     RISK_NLP_MODEL_PATH,
     SENTIMENT_MODEL_PATH,
     SENTIMENT_URGENCY_WEIGHTS,
@@ -179,6 +189,83 @@ def _augment_training_examples(df: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
     return pd.Series(texts), pd.Series(labels)
 
 
+def compute_classification_metrics(
+    y_true: Any,
+    y_pred: Any,
+    y_prob: np.ndarray | None = None,
+    labels: list[str] | None = None,
+    average: str = "macro",
+) -> dict[str, Any]:
+    """Compute accuracy, precision, recall, F1, ROC-AUC, and confusion matrix."""
+    label_list = (
+        list(labels)
+        if labels is not None
+        else sorted({str(v) for v in y_true} | {str(v) for v in y_pred})
+    )
+    metrics: dict[str, Any] = {
+        "accuracy": round(float(accuracy_score(y_true, y_pred)), 4),
+        "precision": round(
+            float(precision_score(y_true, y_pred, labels=label_list, average=average, zero_division=0)),
+            4,
+        ),
+        "recall": round(
+            float(recall_score(y_true, y_pred, labels=label_list, average=average, zero_division=0)),
+            4,
+        ),
+        "f1": round(
+            float(f1_score(y_true, y_pred, labels=label_list, average=average, zero_division=0)),
+            4,
+        ),
+        "roc_auc": None,
+        "confusion_matrix": confusion_matrix(y_true, y_pred, labels=label_list).tolist(),
+        "labels": [str(lbl) for lbl in label_list],
+    }
+    if y_prob is not None:
+        try:
+            probs_arr = np.asarray(y_prob, dtype=float)
+            if len(label_list) == 2:
+                prob_pos = probs_arr[:, 1] if probs_arr.ndim == 2 else probs_arr
+                metrics["roc_auc"] = round(float(roc_auc_score(y_true, prob_pos)), 4)
+            else:
+                if probs_arr.ndim == 2:
+                    row_sums = probs_arr.sum(axis=1, keepdims=True)
+                    probs_arr = np.where(row_sums > 0, probs_arr / row_sums, probs_arr)
+                metrics["roc_auc"] = round(
+                    float(
+                        roc_auc_score(
+                            y_true,
+                            probs_arr,
+                            multi_class="ovr",
+                            average=average,
+                            labels=label_list,
+                        )
+                    ),
+                    4,
+                )
+        except ValueError:
+            metrics["roc_auc"] = None
+    return metrics
+
+
+def _evaluate_holdout_split(
+    x_raw: pd.Series,
+    y_target: pd.Series,
+    c_reg: float,
+) -> tuple[dict[str, Any], pd.Series, np.ndarray]:
+    """Fit a text pipeline on an 80/20 stratified split and return metrics, y_test, and y_pred."""
+    x_train, x_test, y_train, y_test = train_test_split(
+        x_raw, y_target, test_size=0.2, stratify=y_target, random_state=42
+    )
+    eval_pipe = _build_text_pipeline(c_reg=c_reg)
+    eval_pipe.fit(x_train, y_train)
+    preds = eval_pipe.predict(x_test)
+    probs = eval_pipe.predict_proba(x_test)
+    eval_metrics = compute_classification_metrics(
+        y_test, preds, probs, labels=list(eval_pipe.classes_)
+    )
+    return eval_metrics, y_test, preds
+
+
 def train_nlp_models(
     tickets_csv: Path = TICKETS_CSV,
     models_dir: Path = MODELS_DIR,
@@ -192,12 +279,7 @@ def train_nlp_models(
     y_intent = df["category"].astype(str)
     groups = df["sub_category"].astype(str)
 
-    x_train, x_test, y_train, y_test = train_test_split(
-        x_raw, y_intent, test_size=0.2, stratify=y_intent, random_state=42
-    )
-    eval_intent_pipe = _build_text_pipeline(c_reg=3.0)
-    eval_intent_pipe.fit(x_train, y_train)
-    intent_preds = eval_intent_pipe.predict(x_test)
+    intent_eval, y_test, intent_preds = _evaluate_holdout_split(x_raw, y_intent, c_reg=3.0)
 
     # Group-aware 5-fold CV (unseen sub_category templates per fold)
     sgkf = StratifiedGroupKFold(n_splits=5)
@@ -225,12 +307,7 @@ def train_nlp_models(
 
     # 2. Query Risk Classifier (High / Medium / Low)
     y_risk = df["risk_level"].astype(str)
-    xr_train, xr_test, yr_train, yr_test = train_test_split(
-        x_raw, y_risk, test_size=0.2, stratify=y_risk, random_state=42
-    )
-    eval_risk_pipe = _build_text_pipeline(c_reg=2.5)
-    eval_risk_pipe.fit(xr_train, yr_train)
-    risk_preds = eval_risk_pipe.predict(xr_test)
+    risk_eval, _, _ = _evaluate_holdout_split(x_raw, y_risk, c_reg=2.5)
 
     risk_model = _build_text_pipeline(c_reg=2.5)
     risk_model.fit(x_raw, y_risk)
@@ -238,12 +315,7 @@ def train_nlp_models(
 
     # 3. Sentiment Classifier
     y_sent = df["sentiment"].astype(str)
-    xs_train, xs_test, ys_train, ys_test = train_test_split(
-        x_raw, y_sent, test_size=0.2, stratify=y_sent, random_state=42
-    )
-    eval_sent_pipe = _build_text_pipeline(c_reg=1.0)
-    eval_sent_pipe.fit(xs_train, ys_train)
-    sent_preds = eval_sent_pipe.predict(xs_test)
+    sent_eval, _, _ = _evaluate_holdout_split(x_raw, y_sent, c_reg=1.0)
 
     sent_model = _build_text_pipeline(c_reg=1.0)
     sent_model.fit(x_raw, y_sent)
@@ -251,21 +323,26 @@ def train_nlp_models(
 
     metrics = {
         "intent": {
-            "holdout_accuracy": round(float(accuracy_score(y_test, intent_preds)), 4),
-            "holdout_f1_macro": round(float(f1_score(y_test, intent_preds, average="macro")), 4),
+            **intent_eval,
+            "holdout_accuracy": intent_eval["accuracy"],
+            "holdout_f1_macro": intent_eval["f1"],
             "stratified_cv_accuracy_mean": round(float(np.mean(strat_cv_scores)), 4),
             "unseen_template_group_cv_accuracy_mean": round(float(np.mean(group_cv_scores)), 4),
             "classification_report": classification_report(y_test, intent_preds, output_dict=True),
         },
         "risk_nlp": {
-            "holdout_accuracy": round(float(accuracy_score(yr_test, risk_preds)), 4),
-            "holdout_f1_macro": round(float(f1_score(yr_test, risk_preds, average="macro")), 4),
+            **risk_eval,
+            "holdout_accuracy": risk_eval["accuracy"],
+            "holdout_f1_macro": risk_eval["f1"],
         },
         "sentiment": {
-            "holdout_accuracy": round(float(accuracy_score(ys_test, sent_preds)), 4),
+            **sent_eval,
+            "holdout_accuracy": sent_eval["accuracy"],
             "note": "Dataset ticket sentiments are near-uniformly distributed across templates; runtime urgency combines ML probabilities with urgency/frustration lexical cues.",
         },
     }
+    metrics_path = models_dir / NLP_METRICS_PATH.name
+    metrics_path.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
     return metrics
 
 
@@ -277,17 +354,20 @@ class BankingNLPAnalyzer:
         intent_model_path: Path = INTENT_MODEL_PATH,
         risk_model_path: Path = RISK_NLP_MODEL_PATH,
         sentiment_model_path: Path = SENTIMENT_MODEL_PATH,
+        metrics_path: Path = NLP_METRICS_PATH,
     ) -> None:
         if not (
             intent_model_path.exists()
             and risk_model_path.exists()
             and sentiment_model_path.exists()
+            and metrics_path.exists()
         ):
             logger.info("NLP model artifacts missing; training from raw tickets...")
             train_nlp_models()
         self.intent_model: Pipeline = joblib.load(intent_model_path)
         self.risk_model: Pipeline = joblib.load(risk_model_path)
         self.sentiment_model: Pipeline = joblib.load(sentiment_model_path)
+        self.metrics: dict[str, Any] = json.loads(metrics_path.read_text(encoding="utf-8"))
 
     def _detect_sentiment_and_urgency(
         self, query_text: str, intent: str

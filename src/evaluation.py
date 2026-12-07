@@ -11,9 +11,13 @@ import numpy as np
 from sklearn.metrics import accuracy_score, f1_score
 
 from src.action_engine import recommend_actions
-from src.config import EVAL_REPORT_PATH, QA_PAIRS_JSON
+from src.config import EVAL_EXCEL_PATH, EVAL_REPORT_PATH, QA_PAIRS_JSON, RISK_LEVELS
 from src.fraud_model import FraudRiskScorer
-from src.nlp_models import BankingNLPAnalyzer, normalize_intent_label
+from src.nlp_models import (
+    BankingNLPAnalyzer,
+    compute_classification_metrics,
+    normalize_intent_label,
+)
 from src.rag_pipeline import BankingRAGPipeline
 from src.response_generator import generate_grounded_response
 
@@ -64,6 +68,8 @@ def evaluate_end_to_end(
 
     true_intents: list[str] = []
     pred_intents: list[str] = []
+    intent_prob_rows: list[list[float]] = []
+    intent_classes = list(analyzer.intent_model.classes_)
     true_risks: list[str] = []
     pred_risks: list[str] = []
     hit_at_1: list[int] = []
@@ -92,6 +98,7 @@ def evaluate_end_to_end(
 
         true_intents.append(expected_intent)
         pred_intents.append(nlp_res.intent)
+        intent_prob_rows.append([nlp_res.intent_probabilities[cls] for cls in intent_classes])
         true_risks.append(expected_risk)
         pred_risks.append(nlp_res.risk_level)
         retrieval_scores.append(rag_res["retrieval_relevance_score"])
@@ -135,6 +142,19 @@ def evaluate_end_to_end(
             }
         )
 
+    qa_intent_metrics = compute_classification_metrics(
+        true_intents,
+        pred_intents,
+        y_prob=np.asarray(intent_prob_rows, dtype=float),
+        labels=intent_classes,
+    )
+    qa_risk_metrics = compute_classification_metrics(
+        true_risks,
+        pred_risks,
+        y_prob=None,
+        labels=RISK_LEVELS,
+    )
+
     report: dict[str, Any] = {
         "qa_eval_count": len(qa_pairs),
         "qa_intent_accuracy": round(float(accuracy_score(true_intents, pred_intents)), 4),
@@ -142,6 +162,8 @@ def evaluate_end_to_end(
             float(f1_score(true_intents, pred_intents, average="macro")), 4
         ),
         "qa_risk_accuracy": round(float(accuracy_score(true_risks, pred_risks)), 4),
+        "qa_intent_metrics": qa_intent_metrics,
+        "qa_risk_metrics": qa_risk_metrics,
         "retrieval_hit_at_1": round(float(np.mean(hit_at_1)), 4),
         "retrieval_hit_at_3": round(float(np.mean(hit_at_3)), 4),
         "retrieval_mrr": round(float(np.mean(mrr_scores)), 4),
@@ -149,7 +171,7 @@ def evaluate_end_to_end(
         "avg_response_groundedness": round(float(np.mean(groundedness_scores)), 4),
         "avg_context_answer_coverage": round(float(np.mean(answer_coverage_scores)), 4),
         "embedding_backend": rag.backend_type,
-        "nlp_training_metrics": nlp_metrics or {},
+        "nlp_training_metrics": nlp_metrics or analyzer.metrics,
         "fraud_ml_metrics": fraud_metrics or fraud_scorer.metrics,
         "qa_predictions": sample_results,
     }
@@ -157,3 +179,117 @@ def evaluate_end_to_end(
     save_path.parent.mkdir(parents=True, exist_ok=True)
     save_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     return report
+
+
+def export_metrics_to_excel(
+    report: dict[str, Any] | None = None,
+    excel_path: Path = EVAL_EXCEL_PATH,
+) -> Path:
+    """Export per-model classification metrics and confusion matrices to an Excel workbook."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+
+    if report is None:
+        if EVAL_REPORT_PATH.exists():
+            report = json.loads(EVAL_REPORT_PATH.read_text(encoding="utf-8"))
+        else:
+            report = evaluate_end_to_end()
+
+    nlp_all = report.get("nlp_training_metrics", {})
+    fraud_all = report.get("fraud_ml_metrics", {})
+    entries: list[tuple[str, str, dict[str, Any], list[str] | None]] = [
+        ("NLP Intent Classifier (TF-IDF + LogReg)", "NLP (Holdout 20%)", nlp_all.get("intent", {}), None),
+        ("NLP Query Risk Classifier (TF-IDF + LogReg)", "NLP (Holdout 20%)", nlp_all.get("risk_nlp", {}), None),
+        ("NLP Sentiment Classifier (TF-IDF + LogReg)", "NLP (Holdout 20%)", nlp_all.get("sentiment", {}), None),
+        ("Fraud Operational XGBoost (With Flags)", "Fraud ML (Holdout 20%)", fraud_all.get("operational_xgb", {}), ["Legitimate (0)", "Fraud (1)"]),
+        ("Fraud Behavioral XGBoost (No Flags)", "Fraud ML (Holdout 20%)", fraud_all.get("behavioral_xgb", {}), ["Legitimate (0)", "Fraud (1)"]),
+        ("Fraud Behavioral Random Forest (No Flags)", "Fraud ML (Holdout 20%)", fraud_all.get("behavioral_rf", {}), ["Legitimate (0)", "Fraud (1)"]),
+        ("End-to-End QA Intent", "QA Evaluation (20 Pairs)", report.get("qa_intent_metrics", {}), None),
+        ("End-to-End QA Risk (Hybrid)", "QA Evaluation (20 Pairs)", report.get("qa_risk_metrics", {}), None),
+    ]
+
+    wb = Workbook()
+    ws_summary = wb.active
+    ws_summary.title = "Model Metrics Summary"
+
+    header_fill = PatternFill(start_color="1F4E78", end_color="1F4E78", fill_type="solid")
+    sub_fill = PatternFill(start_color="D9E1F2", end_color="D9E1F2", fill_type="solid")
+    header_font = Font(bold=True, color="FFFFFF")
+    bold_font = Font(bold=True)
+
+    headers = [
+        "Model",
+        "Evaluation Split",
+        "accuracy_score",
+        "precision_score",
+        "recall_score",
+        "f1_score",
+        "roc_auc_score",
+        "confusion_matrix",
+    ]
+    ws_summary.append(headers)
+    for col_idx in range(1, len(headers) + 1):
+        cell = ws_summary.cell(row=1, column=col_idx)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+
+    for name, split_label, metrics, default_labels in entries:
+        if not metrics:
+            continue
+        roc_val = metrics.get("roc_auc")
+        ws_summary.append([
+            name,
+            split_label,
+            metrics.get("accuracy"),
+            metrics.get("precision"),
+            metrics.get("recall"),
+            metrics.get("f1"),
+            roc_val if roc_val is not None else "N/A (rule-hybrid)",
+            json.dumps(metrics.get("confusion_matrix", [])),
+        ])
+
+    for col in ws_summary.columns:
+        max_len = max(len(str(cell.value or "")) for cell in col)
+        ws_summary.column_dimensions[col[0].column_letter].width = min(max_len + 4, 48)
+
+    ws_cm = wb.create_sheet(title="Confusion Matrices")
+    row_cursor = 1
+    for name, split_label, metrics, default_labels in entries:
+        cm = metrics.get("confusion_matrix")
+        if not cm:
+            continue
+        labels = metrics.get("labels") or default_labels or [f"Class {i}" for i in range(len(cm))]
+
+        title_cell = ws_cm.cell(row=row_cursor, column=1, value=f"{name} — {split_label}")
+        title_cell.font = bold_font
+        row_cursor += 1
+
+        corner = ws_cm.cell(row=row_cursor, column=1, value="True \\ Predicted")
+        corner.fill = header_fill
+        corner.font = header_font
+        for j, lbl in enumerate(labels, start=2):
+            c = ws_cm.cell(row=row_cursor, column=j, value=str(lbl))
+            c.fill = header_fill
+            c.font = header_font
+            c.alignment = Alignment(horizontal="center")
+        row_cursor += 1
+
+        for i, row_vals in enumerate(cm):
+            lbl_cell = ws_cm.cell(row=row_cursor, column=1, value=str(labels[i]))
+            lbl_cell.fill = sub_fill
+            lbl_cell.font = bold_font
+            for j, val in enumerate(row_vals, start=2):
+                val_cell = ws_cm.cell(row=row_cursor, column=j, value=int(val))
+                val_cell.alignment = Alignment(horizontal="center")
+            row_cursor += 1
+
+        row_cursor += 1
+
+    for col in ws_cm.columns:
+        max_len = max(len(str(cell.value or "")) for cell in col)
+        ws_cm.column_dimensions[col[0].column_letter].width = max(max_len + 4, 16)
+
+    excel_path.parent.mkdir(parents=True, exist_ok=True)
+    wb.save(excel_path)
+    return excel_path

@@ -3,6 +3,74 @@
   "qa_intent_accuracy": 1.0,
   "qa_intent_f1_macro": 1.0,
   "qa_risk_accuracy": 0.9,
+  "qa_intent_metrics": {
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "roc_auc": 1.0,
+    "confusion_matrix": [
+      [
+        3,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        6,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        5,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        6
+      ]
+    ],
+    "labels": [
+      "Account Access",
+      "Fraud/Unauthorized",
+      "KYC",
+      "Loan"
+    ]
+  },
+  "qa_risk_metrics": {
+    "accuracy": 0.9,
+    "precision": 0.8586,
+    "recall": 0.8586,
+    "f1": 0.8586,
+    "roc_auc": null,
+    "confusion_matrix": [
+      [
+        10,
+        1,
+        0
+      ],
+      [
+        1,
+        2,
+        0
+      ],
+      [
+        0,
+        0,
+        6
+      ]
+    ],
+    "labels": [
+      "Low",
+      "Medium",
+      "High"
+    ]
+  },
   "retrieval_hit_at_1": 0.95,
   "retrieval_hit_at_3": 1.0,
   "retrieval_mrr": 0.975,
@@ -10,7 +78,188 @@
   "avg_response_groundedness": 0.6912,
   "avg_context_answer_coverage": 0.5735,
   "embedding_backend": "sentence_transformer:all-MiniLM-L6-v2",
-  "nlp_training_metrics": {},
+  "nlp_training_metrics": {
+    "intent": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0,
+      "confusion_matrix": [
+        [
+          10,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          10,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          10,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          10
+        ]
+      ],
+      "labels": [
+        "Account Access",
+        "Fraud/Unauthorized",
+        "KYC",
+        "Loan"
+      ],
+      "holdout_accuracy": 1.0,
+      "holdout_f1_macro": 1.0,
+      "stratified_cv_accuracy_mean": 1.0,
+      "unseen_template_group_cv_accuracy_mean": 0.7,
+      "classification_report": {
+        "Account Access": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 10.0
+        },
+        "Fraud/Unauthorized": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 10.0
+        },
+        "KYC": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 10.0
+        },
+        "Loan": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 10.0
+        },
+        "accuracy": 1.0,
+        "macro avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 40.0
+        },
+        "weighted avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 40.0
+        }
+      }
+    },
+    "risk_nlp": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0,
+      "confusion_matrix": [
+        [
+          7,
+          0,
+          0
+        ],
+        [
+          0,
+          21,
+          0
+        ],
+        [
+          0,
+          0,
+          12
+        ]
+      ],
+      "labels": [
+        "High",
+        "Low",
+        "Medium"
+      ],
+      "holdout_accuracy": 1.0,
+      "holdout_f1_macro": 1.0
+    },
+    "sentiment": {
+      "accuracy": 0.225,
+      "precision": 0.2435,
+      "recall": 0.2232,
+      "f1": 0.2223,
+      "roc_auc": 0.5506,
+      "confusion_matrix": [
+        [
+          1,
+          1,
+          1,
+          0,
+          0,
+          3
+        ],
+        [
+          0,
+          1,
+          1,
+          3,
+          2,
+          1
+        ],
+        [
+          1,
+          1,
+          2,
+          1,
+          1,
+          1
+        ],
+        [
+          2,
+          0,
+          0,
+          1,
+          2,
+          1
+        ],
+        [
+          3,
+          0,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          0,
+          1,
+          1,
+          3
+        ]
+      ],
+      "labels": [
+        "Angry",
+        "Anxious",
+        "Confused",
+        "Frustrated",
+        "Neutral",
+        "Urgent"
+      ],
+      "holdout_accuracy": 0.225,
+      "note": "Dataset ticket sentiments are near-uniformly distributed across templates; runtime urgency combines ML probabilities with urgency/frustration lexical cues."
+    }
+  },
   "fraud_ml_metrics": {
     "operational_xgb": {
       "accuracy": 1.0,

@@ -48,10 +48,12 @@ EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
 INTENT_MODEL_PATH = MODELS_DIR / "intent_classifier.joblib"
 RISK_NLP_MODEL_PATH = MODELS_DIR / "query_risk_classifier.joblib"
 SENTIMENT_MODEL_PATH = MODELS_DIR / "sentiment_classifier.joblib"
+NLP_METRICS_PATH = MODELS_DIR / "nlp_metrics.json"
 FRAUD_MODEL_PATH = MODELS_DIR / "fraud_classifier.joblib"
 FAISS_INDEX_PATH = MODELS_DIR / "knowledge_base.faiss"
 FAISS_METADATA_PATH = MODELS_DIR / "knowledge_metadata.json"
 EVAL_REPORT_PATH = PROCESSED_DATA_DIR / "evaluation_report.json"
+EVAL_EXCEL_PATH = PROCESSED_DATA_DIR / "model_evaluation_metrics.xlsx"
 
 DEFAULT_TOP_K = 5
 HIGH_RISK_AMOUNT_INR = 50000.0

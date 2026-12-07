@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from src.fraud_model import FraudRiskScorer
-from src.nlp_models import BankingNLPAnalyzer, extract_amount_inr
+from src.nlp_models import BankingNLPAnalyzer, extract_amount_inr, train_nlp_models
 
 
 def test_amount_extraction() -> None:
@@ -74,3 +74,21 @@ def test_fraud_risk_scorer_high_vs_low() -> None:
     assert high_scored["risk_tier"] == "High"
     assert low_scored["fraud_probability"] <= 0.2
     assert low_scored["risk_tier"] == "Low"
+
+
+def test_per_model_classification_metrics() -> None:
+    required_keys = {"accuracy", "precision", "recall", "f1", "roc_auc", "confusion_matrix"}
+
+    nlp_metrics = train_nlp_models()
+    for model_name in ("intent", "risk_nlp", "sentiment"):
+        model_metrics = nlp_metrics[model_name]
+        assert required_keys.issubset(model_metrics.keys())
+        assert isinstance(model_metrics["confusion_matrix"], list)
+        assert model_metrics["roc_auc"] is not None
+
+    fraud_metrics = FraudRiskScorer().metrics
+    for model_name in ("operational_xgb", "behavioral_xgb", "behavioral_rf"):
+        model_metrics = fraud_metrics[model_name]
+        assert required_keys.issubset(model_metrics.keys())
+        assert isinstance(model_metrics["confusion_matrix"], list)
+        assert model_metrics["roc_auc"] is not None

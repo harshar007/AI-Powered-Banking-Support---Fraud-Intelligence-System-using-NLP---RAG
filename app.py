@@ -321,6 +321,46 @@ def render_eval_tab() -> None:
         f"Backend: `{report.get('embedding_backend', 'N/A')}`"
     )
 
+    nlp_all = report.get("nlp_training_metrics", {})
+    fraud_all = report.get("fraud_ml_metrics", {})
+    model_entries = [
+        ("NLP Intent Classifier", nlp_all.get("intent", {})),
+        ("NLP Query Risk Classifier", nlp_all.get("risk_nlp", {})),
+        ("NLP Sentiment Classifier", nlp_all.get("sentiment", {})),
+        ("Fraud Operational XGBoost", fraud_all.get("operational_xgb", {})),
+        ("Fraud Behavioral XGBoost", fraud_all.get("behavioral_xgb", {})),
+        ("Fraud Behavioral Random Forest", fraud_all.get("behavioral_rf", {})),
+    ]
+    model_rows = [
+        {
+            "Model": name,
+            "Accuracy": m.get("accuracy"),
+            "Precision": m.get("precision"),
+            "Recall": m.get("recall"),
+            "F1 Score": m.get("f1"),
+            "ROC-AUC": m.get("roc_auc"),
+        }
+        for name, m in model_entries
+        if m
+    ]
+    if model_rows:
+        st.markdown("#### Per-Model Classification Metrics")
+        st.dataframe(pd.DataFrame(model_rows), use_container_width=True, hide_index=True)
+
+        with st.expander("Confusion Matrices (All Models)"):
+            for name, m in model_entries:
+                cm = m.get("confusion_matrix")
+                if not cm:
+                    continue
+                labels = m.get("labels") or [f"Class {i}" for i in range(len(cm))]
+                st.markdown(f"**{name}**")
+                cm_df = pd.DataFrame(
+                    cm,
+                    index=[f"True: {lbl}" for lbl in labels],
+                    columns=[f"Pred: {lbl}" for lbl in labels],
+                )
+                st.dataframe(cm_df, use_container_width=True)
+
     preds = report.get("qa_predictions", [])
     if preds:
         st.dataframe(pd.DataFrame(preds), use_container_width=True, hide_index=True)
